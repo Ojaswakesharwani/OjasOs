@@ -273,9 +273,9 @@ private fun IncomingCallPosterScreen(
                             onDecline()
                         },
                         shape = CircleShape,
-                        color = OjasColors.AccentDanger,
+                        color = Color(0xFFFF3B30),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                        modifier = Modifier.size(72.dp)
+                        modifier = Modifier.size(76.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -301,9 +301,9 @@ private fun IncomingCallPosterScreen(
                             onAnswer()
                         },
                         shape = CircleShape,
-                        color = OjasColors.AccentSuccess,
+                        color = Color(0xFF34C759),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                        modifier = Modifier.size(72.dp)
+                        modifier = Modifier.size(76.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(

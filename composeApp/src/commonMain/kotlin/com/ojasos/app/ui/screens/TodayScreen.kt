@@ -1,14 +1,12 @@
 package com.ojasos.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,24 +22,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +74,7 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
     state: TodayUiState,
@@ -77,307 +84,454 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
     onTriggerCatchUpCall: () -> Unit
 ) {
+    val palette = OjasColors.palette
     val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val isCollapsed by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 80 }
+    }
+
+    var showNewTaskSheet by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var newNotes by remember { mutableStateOf("") }
     var selectedPriority by remember { mutableStateOf(TaskPriority.STANDARD) }
-    var showComposerDetails by remember { mutableStateOf(false) }
 
     val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
-    val greeting = when (now.hour) {
-        in 5..11 -> "Good Morning"
-        in 12..16 -> "Good Afternoon"
-        else -> "Good Evening"
-    }
     val formattedDate = remember(now) {
-        val month = now.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
-        val dayOfWeek = now.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
-        "$dayOfWeek, ${now.dayOfMonth} $month"
+        val month = now.month.name.take(3)
+        val dayOfWeek = now.dayOfWeek.name
+        "$dayOfWeek, $month ${now.dayOfMonth}"
     }
+
+    val activeCount = state.activeTasks.size + state.carriedOverTasks.size
+    val doneCount = state.completedTasks.size
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(OjasColors.CanvasBackground)
+            .background(palette.systemGroupedBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        // iOS Top Navigation Bar (collapsing title + Pippo profile chip)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = 16.dp)
         ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isCollapsed,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                Text(
+                    text = "Today",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.labelPrimary
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenSettings
+                    )
+                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CallerAvatar(
+                    customAvatarUri = state.settings.customAvatarUri,
+                    contentDescription = state.settings.callerName,
+                    modifier = Modifier.size(34.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = state.settings.callerName,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.systemBlue
+                )
+            }
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Large iOS Navigation Title
+            item {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.labelSecondary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Today",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = palette.labelPrimary
+                    )
+                }
+            }
+
+            // iOS 2x2 Summary Bento Grid (Apple Reminders Style)
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = formattedDate.uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = OjasColors.SecondaryInk
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "$greeting, ${state.settings.userName}",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = OjasColors.PrimaryInk
-                        )
-                    }
+                    RemindersBentoCard(
+                        count = activeCount,
+                        label = "Active",
+                        badgeColor = palette.systemBlue,
+                        icon = Icons.Rounded.Schedule,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RemindersBentoCard(
+                        count = doneCount,
+                        label = "Done",
+                        badgeColor = palette.systemGreen,
+                        icon = Icons.Rounded.Check,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
 
-                    Surface(
-                        onClick = onOpenSettings,
-                        shape = RoundedCornerShape(50),
-                        color = OjasColors.ElevatedSurface,
-                        border = BorderStroke(1.dp, OjasColors.HairlineBorder)
+            // iOS Live Activity / Night Call Status Pill
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.secondarySystemGroupedBackground,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CallerAvatar(
-                                customAvatarUri = state.settings.customAvatarUri,
-                                contentDescription = state.settings.callerName,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                        CallerAvatar(
+                            customAvatarUri = state.settings.customAvatarUri,
+                            contentDescription = state.settings.callerName,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = state.settings.callerName,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = OjasColors.PrimaryInk
+                                text = "${state.settings.callerName} • EOD Check-In",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.labelPrimary
+                            )
+                            Text(
+                                text = state.settings.formattedWindow,
+                                fontSize = 14.sp,
+                                color = palette.labelSecondary
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTriggerCatchUpCall()
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = palette.systemBlue.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = "Test Call",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.systemBlue,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                     }
                 }
             }
 
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = OjasColors.SecondarySurface,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(OjasColors.AccentPrimary)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "${state.settings.callerName}’s EOD check-in window: ${state.settings.formattedWindow}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = OjasColors.PrimaryInk
-                        )
-                    }
-                }
-            }
-
+            // Missed Last-Night iOS Notification Banner
             if (state.missedLastNight) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = OjasColors.ElevatedSurface,
-                        border = BorderStroke(1.5.dp, OjasColors.AccentPrimary),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(16.dp),
+                        color = palette.secondarySystemGroupedBackground,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = HinglishCopyDeck.missedBannerTitle(state.settings.userName),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = OjasColors.AccentDanger
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = HinglishCopyDeck.missedBannerSubtitle(state.unverifiedPastTasks.size),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = OjasColors.SecondaryInk
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.systemRed.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = palette.systemRed,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = HinglishCopyDeck.missedBannerTitle(state.settings.userName),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.labelPrimary
+                                )
+                                Text(
+                                    text = HinglishCopyDeck.missedBannerSubtitle(state.unverifiedPastTasks.size),
+                                    fontSize = 13.sp,
+                                    color = palette.labelSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onTriggerCatchUpCall()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = OjasColors.AccentPrimary),
-                                shape = RoundedCornerShape(14.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.systemBlue),
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PhoneInTalk,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Review with ${state.settings.callerName} Now")
+                                Text("Review Now", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
             }
 
+            // Carried Over Section (Inset Grouped)
             if (state.carriedOverTasks.isNotEmpty()) {
                 item {
-                    SectionLabel("Carried Over from Yesterday (${state.carriedOverTasks.size})")
-                }
-                items(state.carriedOverTasks, key = { "carry_${it.id}" }) { task ->
-                    TaskCard(
-                        task = task,
-                        onToggle = {
+                    IosSectionHeader("CARRIED OVER FROM YESTERDAY")
+                    IosInsetGroupedTaskList(
+                        tasks = state.carriedOverTasks,
+                        onToggleTask = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleTask(task)
+                            onToggleTask(it)
                         },
-                        onDelete = { onDeleteTask(task.id) }
+                        onDeleteTask = onDeleteTask
                     )
                 }
             }
 
+            // Active Today Section (Inset Grouped)
             item {
-                SectionLabel("Active Today (${state.activeTasks.size})")
-            }
-
-            if (state.activeTasks.isEmpty() && state.carriedOverTasks.isEmpty()) {
-                item {
+                IosSectionHeader("TODAY")
+                if (state.activeTasks.isEmpty() && state.carriedOverTasks.isEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = OjasColors.ElevatedSurface,
-                        border = BorderStroke(1.dp, OjasColors.HairlineBorder),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.secondarySystemGroupedBackground,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                     ) {
                         Text(
                             text = HinglishCopyDeck.emptyState(state.settings.userName),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = OjasColors.SecondaryInk,
-                            modifier = Modifier.padding(18.dp)
+                            color = palette.labelSecondary,
+                            modifier = Modifier.padding(16.dp)
                         )
                     }
-                }
-            } else {
-                items(state.activeTasks, key = { "active_${it.id}" }) { task ->
-                    TaskCard(
-                        task = task,
-                        onToggle = {
+                } else if (state.activeTasks.isNotEmpty()) {
+                    IosInsetGroupedTaskList(
+                        tasks = state.activeTasks,
+                        onToggleTask = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleTask(task)
+                            onToggleTask(it)
                         },
-                        onDelete = { onDeleteTask(task.id) }
+                        onDeleteTask = onDeleteTask
                     )
                 }
             }
 
+            // Completed Section (Inset Grouped)
             if (state.completedTasks.isNotEmpty()) {
                 item {
-                    SectionLabel("Completed (${state.completedTasks.size})")
-                }
-                items(state.completedTasks, key = { "done_${it.id}" }) { task ->
-                    TaskCard(
-                        task = task,
-                        onToggle = {
+                    IosSectionHeader("COMPLETED")
+                    IosInsetGroupedTaskList(
+                        tasks = state.completedTasks,
+                        onToggleTask = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleTask(task)
+                            onToggleTask(it)
                         },
-                        onDelete = { onDeleteTask(task.id) }
+                        onDeleteTask = onDeleteTask
                     )
                 }
             }
         }
 
-        // Friction-free Bottom Task Composer
-        Surface(
-            color = OjasColors.ElevatedSurface,
-            border = BorderStroke(1.dp, OjasColors.HairlineBorder),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            modifier = Modifier.fillMaxWidth()
+        // iOS Sticky Translucent Bottom Add Bar
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 0.5.dp, color = palette.separatorHairline)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.secondarySystemGroupedBackground.copy(alpha = 0.88f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showNewTaskSheet = true
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(palette.systemBlue),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "New Task",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "New Task",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.systemBlue
+                    )
+                }
+            }
+        }
+    }
+
+    // iOS ModalBottomSheet for Adding Task
+    if (showNewTaskSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showNewTaskSheet = false },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            containerColor = palette.secondarySystemGroupedBackground
         ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                AnimatedVisibility(
-                    visible = showComposerDetails,
-                    enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
-                    exit = fadeOut()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TaskPriority.entries.forEach { priority ->
-                                val selected = selectedPriority == priority
-                                Surface(
-                                    onClick = { selectedPriority = priority },
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) OjasColors.AccentPrimary else OjasColors.SecondarySurface
+                    Text(
+                        text = "Cancel",
+                        fontSize = 17.sp,
+                        color = palette.systemBlue,
+                        modifier = Modifier.clickable { showNewTaskSheet = false }
+                    )
+                    Text(
+                        text = "New Task",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.labelPrimary
+                    )
+                    Text(
+                        text = "Add",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (newTitle.isNotBlank()) palette.systemBlue else palette.labelTertiary,
+                        modifier = Modifier.clickable(enabled = newTitle.isNotBlank()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAddTask(newTitle, newNotes, selectedPriority)
+                            newTitle = ""
+                            newNotes = ""
+                            selectedPriority = TaskPriority.STANDARD
+                            showNewTaskSheet = false
+                        }
+                    )
+                }
+
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    placeholder = { Text("Title", color = palette.labelTertiary) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = palette.tertiarySystemGroupedBackground.copy(alpha = 0.5f),
+                        focusedContainerColor = palette.tertiarySystemGroupedBackground.copy(alpha = 0.5f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = palette.systemBlue
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = newNotes,
+                    onValueChange = { newNotes = it },
+                    placeholder = { Text("Notes", color = palette.labelTertiary) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = palette.tertiarySystemGroupedBackground.copy(alpha = 0.5f),
+                        focusedContainerColor = palette.tertiarySystemGroupedBackground.copy(alpha = 0.5f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = palette.systemBlue
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // iOS Segmented Control for Priority
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.tertiarySystemGroupedBackground,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TaskPriority.entries.forEach { priority ->
+                            val selected = selectedPriority == priority
+                            Surface(
+                                onClick = { selectedPriority = priority },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (selected) palette.secondarySystemGroupedBackground else Color.Transparent,
+                                shadowElevation = if (selected) 1.dp else 0.dp,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = priority.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) Color.White else OjasColors.PrimaryInk,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = palette.labelPrimary
                                     )
                                 }
                             }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = newNotes,
-                            onValueChange = { newNotes = it },
-                            placeholder = { Text("Optional quick note…") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedBorderColor = OjasColors.HairlineBorder,
-                                focusedBorderColor = OjasColors.AccentPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = {
-                            newTitle = it
-                            if (it.isNotEmpty()) showComposerDetails = true
-                        },
-                        placeholder = { Text("Add a task for today…") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = OjasColors.HairlineBorder,
-                            focusedBorderColor = OjasColors.AccentPrimary,
-                            unfocusedContainerColor = OjasColors.CanvasBackground,
-                            focusedContainerColor = OjasColors.CanvasBackground
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Surface(
-                        onClick = {
-                            if (newTitle.isNotBlank()) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onAddTask(newTitle, newNotes, selectedPriority)
-                                newTitle = ""
-                                newNotes = ""
-                                selectedPriority = TaskPriority.STANDARD
-                                showComposerDetails = false
-                            }
-                        },
-                        shape = CircleShape,
-                        color = if (newTitle.isNotBlank()) OjasColors.AccentPrimary else OjasColors.SecondarySurface,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Add Task",
-                                tint = if (newTitle.isNotBlank()) Color.White else OjasColors.SecondaryInk
-                            )
                         }
                     }
                 }
@@ -387,100 +541,207 @@ fun TodayScreen(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun RemindersBentoCard(
+    count: Int,
+    label: String,
+    badgeColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier
+) {
+    val palette = OjasColors.palette
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = palette.secondarySystemGroupedBackground,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(badgeColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = count.toString(),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                    color = palette.labelPrimary
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.labelSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun IosSectionHeader(title: String) {
+    val palette = OjasColors.palette
     Text(
-        text = text,
+        text = title,
         style = MaterialTheme.typography.labelMedium,
-        color = OjasColors.SecondaryInk,
-        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+        color = palette.labelSecondary,
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp)
     )
 }
 
 @Composable
-private fun TaskCard(
-    task: TaskItem,
-    onToggle: () -> Unit,
-    onDelete: () -> Unit
+private fun IosInsetGroupedTaskList(
+    tasks: List<TaskItem>,
+    onToggleTask: (TaskItem) -> Unit,
+    onDeleteTask: (Long) -> Unit
 ) {
-    val isDone = task.status == TaskStatus.COMPLETED
+    val palette = OjasColors.palette
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = OjasColors.ElevatedSurface,
-        border = BorderStroke(1.dp, OjasColors.HairlineBorder),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(12.dp),
+        color = palette.secondarySystemGroupedBackground,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .clickable(onClick = onToggle)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(if (isDone) OjasColors.AccentSuccess else Color.Transparent)
-                    .border(
-                        width = 1.5.dp,
-                        color = if (isDone) OjasColors.AccentSuccess else OjasColors.SecondaryInk,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isDone) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Completed",
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
+        Column {
+            tasks.forEachIndexed { index, task ->
+                val dismissState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = { value ->
+                        if (value == SwipeToDismissBoxValue.EndToStart) {
+                            onDeleteTask(task.id)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                )
+
+                SwipeToDismissBox(
+                    state = dismissState,
+                    enableDismissFromStartToEnd = false,
+                    backgroundContent = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.systemRed)
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = "Delete",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                ) {
+                    IosTaskRow(
+                        task = task,
+                        onToggle = { onToggleTask(task) }
+                    )
+                }
+
+                if (index < tasks.lastIndex) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = palette.separatorHairline,
+                        modifier = Modifier.padding(start = 52.dp)
                     )
                 }
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.width(12.dp))
+@Composable
+private fun IosTaskRow(
+    task: TaskItem,
+    onToggle: () -> Unit
+) {
+    val palette = OjasColors.palette
+    val isDone = task.status == TaskStatus.COMPLETED
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.secondarySystemGroupedBackground)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onToggle
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (isDone) palette.systemBlue else Color.Transparent)
+                .border(
+                    width = 1.5.dp,
+                    color = if (isDone) palette.systemBlue else palette.checkboxBorder,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isDone) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Completed",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
 
-            Column(modifier = Modifier.weight(1f)) {
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = task.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isDone) palette.labelSecondary else palette.labelPrimary,
+                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (task.notes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isDone) OjasColors.SecondaryInk else OjasColors.PrimaryInk,
-                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
-                    maxLines = 2,
+                    text = task.notes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.labelSecondary,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (task.notes.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = task.notes,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OjasColors.SecondaryInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
+        }
 
-            if (task.priority == TaskPriority.FOCUS && !isDone) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = OjasColors.AccentPrimary.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = "Focus",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = 11.sp,
-                        color = OjasColors.AccentPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete",
-                    tint = OjasColors.SecondaryInk,
-                    modifier = Modifier.size(18.dp)
+        if (task.priority == TaskPriority.FOCUS && !isDone) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = palette.systemOrange.copy(alpha = 0.14f)
+            ) {
+                Text(
+                    text = "Focus",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.systemOrange,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }

@@ -1,8 +1,10 @@
 package com.ojasos.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,19 +19,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneInTalk
-import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -41,9 +43,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ojasos.app.ui.components.CallerAvatar
 import com.ojasos.app.ui.theme.OjasColors
 import com.ojasos.app.ui.viewmodel.SettingsUiState
@@ -64,6 +72,7 @@ fun AssistantSettingsScreen(
     onOpenFullScreenIntentSettings: () -> Unit,
     onRequestBatteryExemption: () -> Unit
 ) {
+    val palette = OjasColors.palette
     var callerNameDraft by remember(state.settings.callerName) {
         mutableStateOf(state.settings.callerName)
     }
@@ -71,175 +80,305 @@ fun AssistantSettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(OjasColors.CanvasBackground)
+            .background(palette.systemGroupedBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Row(
+        // iOS Navigation Bar
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .height(48.dp)
+                .padding(horizontal = 12.dp)
         ) {
-            IconButton(onClick = onBack) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onBack
+                    )
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBackIos,
                     contentDescription = "Back",
-                    tint = OjasColors.PrimaryInk
+                    tint = palette.systemBlue,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Today",
+                    fontSize = 17.sp,
+                    color = palette.systemBlue
                 )
             }
             Text(
-                text = "Caller & Schedule",
-                style = MaterialTheme.typography.titleLarge,
-                color = OjasColors.PrimaryInk
+                text = "Settings",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.labelPrimary,
+                modifier = Modifier.align(Alignment.Center)
             )
         }
 
         LazyColumn(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Caller Identity Card
+            // Top Centered Profile Hero (Apple ID Header Style)
             item {
-                SettingsCard(title = "CALLER IDENTITY") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CallerAvatar(
-                            customAvatarUri = state.settings.customAvatarUri,
-                            contentDescription = state.settings.callerName,
-                            modifier = Modifier.size(64.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CallerAvatar(
+                        customAvatarUri = state.settings.customAvatarUri,
+                        contentDescription = state.settings.callerName,
+                        modifier = Modifier.size(88.dp)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Edit Photo",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.systemBlue,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onPickCustomAvatar
                         )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            OutlinedTextField(
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = state.settings.callerName,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = palette.labelPrimary
+                    )
+                    Text(
+                        text = "Personal EOD Assistant",
+                        fontSize = 14.sp,
+                        color = palette.labelSecondary
+                    )
+                }
+            }
+
+            // Section 1 — IDENTITY
+            item {
+                Column {
+                    SettingsSectionHeader("IDENTITY")
+                    IosInsetGroup {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Caller Name",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.labelPrimary
+                            )
+                            BasicTextField(
                                 value = callerNameDraft,
                                 onValueChange = {
                                     callerNameDraft = it
                                     onUpdateCallerName(it)
                                 },
-                                label = { Text("Caller Name") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                textStyle = TextStyle(
+                                    fontSize = 17.sp,
+                                    color = palette.systemBlue,
+                                    textAlign = TextAlign.End
+                                ),
+                                cursorBrush = SolidColor(palette.systemBlue),
+                                modifier = Modifier.width(160.dp)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = onPickCustomAvatar,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Choose Custom Portrait")
-                    }
                 }
             }
 
-            // Call Window & Retry Rules
+            // Section 2 — CALL SCHEDULE
             item {
-                SettingsCard(title = "EOD CALL WINDOW & RETRIES") {
-                    Text(
-                        text = "Nightly Random Window: ${state.settings.formattedWindow}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = OjasColors.PrimaryInk
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Max 5 attempts per night so sleep is never disturbed late.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OjasColors.SecondaryInk
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Retry Gap",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = OjasColors.SecondaryInk
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(5, 10, 15).forEach { mins ->
-                            val selected = state.settings.retryIntervalMinutes == mins
-                            Surface(
-                                onClick = { onUpdateRetryInterval(mins) },
-                                shape = RoundedCornerShape(50),
-                                color = if (selected) OjasColors.AccentPrimary else OjasColors.SecondarySurface
-                            ) {
+                Column {
+                    SettingsSectionHeader("CALL SCHEDULE")
+                    IosInsetGroup {
+                        IosSettingsRow(
+                            icon = Icons.Rounded.Schedule,
+                            iconBg = palette.systemBlue,
+                            title = "Call Window",
+                            trailingContent = {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = palette.tertiarySystemGroupedBackground
+                                ) {
+                                    Text(
+                                        text = state.settings.formattedWindow,
+                                        fontSize = 14.sp,
+                                        color = palette.labelPrimary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        )
+                        IosRowDivider()
+                        IosSettingsRow(
+                            icon = Icons.Rounded.Replay,
+                            iconBg = palette.systemOrange,
+                            title = "Retry Interval",
+                            trailingContent = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(5, 10, 15).forEach { mins ->
+                                        val selected = state.settings.retryIntervalMinutes == mins
+                                        Surface(
+                                            onClick = { onUpdateRetryInterval(mins) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (selected) palette.systemBlue else palette.tertiarySystemGroupedBackground
+                                        ) {
+                                            Text(
+                                                text = "${mins}m",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (selected) Color.White else palette.labelPrimary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                        IosRowDivider()
+                        IosSettingsRow(
+                            icon = Icons.Rounded.PhoneInTalk,
+                            iconBg = palette.systemGreen,
+                            title = "Night Retry Cap",
+                            trailingContent = {
                                 Text(
-                                    text = "$mins min",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) Color.White else OjasColors.PrimaryInk,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    text = "${state.settings.maxNightAttempts} calls",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = palette.labelSecondary
                                 )
                             }
-                        }
-                    }
-                }
-            }
-
-            // Voice Tuning & Test Call
-            item {
-                SettingsCard(title = "HINGLISH VOICE & TEST") {
-                    val rateFormatted = ((state.settings.voiceSpeechRate * 100).roundToInt() / 100.0)
-                    Text(
-                        text = "Speech Rate: ${rateFormatted}x",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OjasColors.PrimaryInk
-                    )
-                    Slider(
-                        value = state.settings.voiceSpeechRate,
-                        onValueChange = onUpdateSpeechRate,
-                        valueRange = 0.85f..1.10f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = OjasColors.AccentPrimary,
-                            activeTrackColor = OjasColors.AccentPrimary
                         )
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onPreviewVoice,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Preview Voice")
+                    }
+                }
+            }
+
+            // Section 3 — VOICE & HINGLISH
+            item {
+                Column {
+                    SettingsSectionHeader("VOICE & HINGLISH")
+                    IosInsetGroup {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            val rateFormatted = ((state.settings.voiceSpeechRate * 100).roundToInt() / 100.0)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Voice Speed",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = palette.labelPrimary
+                                )
+                                Text(
+                                    text = "${rateFormatted}x",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = palette.labelSecondary
+                                )
+                            }
+                            Slider(
+                                value = state.settings.voiceSpeechRate,
+                                onValueChange = onUpdateSpeechRate,
+                                valueRange = 0.85f..1.10f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = palette.systemBlue,
+                                    inactiveTrackColor = palette.tertiarySystemGroupedBackground
+                                )
+                            )
                         }
-                        Button(
-                            onClick = onTestCallNow,
-                            colors = ButtonDefaults.buttonColors(containerColor = OjasColors.AccentPrimary),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                        IosRowDivider(startIndent = 16)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onPreviewVoice
+                                )
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.PhoneInTalk, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Test Call Now")
+                            Text(
+                                text = "Preview ${state.settings.callerName}'s Voice",
+                                fontSize = 17.sp,
+                                color = palette.systemBlue
+                            )
+                        }
+                        IosRowDivider(startIndent = 16)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onTestCallNow
+                                )
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Test Call Now",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.systemBlue
+                            )
                         }
                     }
                 }
             }
 
-            // Permissions Health Check
+            // Section 4 — ANDROID CALL PERMISSIONS
             item {
-                SettingsCard(title = "PERMISSIONS HEALTH CHECK") {
-                    PermissionRow(
-                        label = "Notifications (POST_NOTIFICATIONS)",
-                        granted = state.permissionHealth.postNotificationsGranted,
-                        onFix = onRequestNotifications
-                    )
-                    PermissionRow(
-                        label = "Exact Alarms (SCHEDULE_EXACT_ALARM)",
-                        granted = state.permissionHealth.exactAlarmGranted,
-                        onFix = onOpenExactAlarmSettings
-                    )
-                    PermissionRow(
-                        label = "Lock-Screen Call (USE_FULL_SCREEN_INTENT)",
-                        granted = state.permissionHealth.fullScreenIntentGranted,
-                        onFix = onOpenFullScreenIntentSettings
-                    )
-                    PermissionRow(
-                        label = "Battery Optimization Exemption",
-                        granted = state.permissionHealth.batteryOptimizationIgnored,
-                        onFix = onRequestBatteryExemption
-                    )
+                Column {
+                    SettingsSectionHeader("ANDROID CALL PERMISSIONS")
+                    IosInsetGroup {
+                        IosPermissionRow(
+                            icon = Icons.Rounded.Notifications,
+                            iconBg = palette.systemRed,
+                            title = "Notifications",
+                            granted = state.permissionHealth.postNotificationsGranted,
+                            onFix = onRequestNotifications
+                        )
+                        IosRowDivider()
+                        IosPermissionRow(
+                            icon = Icons.Rounded.Alarm,
+                            iconBg = palette.systemOrange,
+                            title = "Exact Alarms",
+                            granted = state.permissionHealth.exactAlarmGranted,
+                            onFix = onOpenExactAlarmSettings
+                        )
+                        IosRowDivider()
+                        IosPermissionRow(
+                            icon = Icons.Rounded.PhoneInTalk,
+                            iconBg = palette.systemBlue,
+                            title = "Lock-Screen Full Intent",
+                            granted = state.permissionHealth.fullScreenIntentGranted,
+                            onFix = onOpenFullScreenIntentSettings
+                        )
+                        IosRowDivider()
+                        IosPermissionRow(
+                            icon = Icons.Rounded.BatteryChargingFull,
+                            iconBg = palette.systemGreen,
+                            title = "Battery Unrestricted",
+                            granted = state.permissionHealth.batteryOptimizationIgnored,
+                            onFix = onRequestBatteryExemption
+                        )
+                    }
                 }
             }
         }
@@ -247,66 +386,115 @@ fun AssistantSettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(
-    title: String,
-    content: @Composable () -> Unit
-) {
+private fun SettingsSectionHeader(title: String) {
+    val palette = OjasColors.palette
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = palette.labelSecondary,
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+private fun IosInsetGroup(content: @Composable () -> Unit) {
+    val palette = OjasColors.palette
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = OjasColors.ElevatedSurface,
-        border = BorderStroke(1.dp, OjasColors.HairlineBorder),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(12.dp),
+        color = palette.secondarySystemGroupedBackground,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = OjasColors.SecondaryInk
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            content()
-        }
+        Column { content() }
     }
 }
 
 @Composable
-private fun PermissionRow(
-    label: String,
-    granted: Boolean,
-    onFix: () -> Unit
+private fun IosRowDivider(startIndent: Int = 56) {
+    val palette = OjasColors.palette
+    HorizontalDivider(
+        thickness = 0.5.dp,
+        color = palette.separatorHairline,
+        modifier = Modifier.padding(start = startIndent.dp)
+    )
+}
+
+@Composable
+private fun IosSettingsRow(
+    icon: ImageVector,
+    iconBg: Color,
+    title: String,
+    trailingContent: @Composable () -> Unit
 ) {
+    val palette = OjasColors.palette
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                imageVector = icon,
                 contentDescription = null,
-                tint = if (granted) OjasColors.AccentSuccess else OjasColors.AccentPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = OjasColors.PrimaryInk
+                tint = Color.White,
+                modifier = Modifier.size(17.dp)
             )
         }
-        if (!granted) {
-            OutlinedButton(
-                onClick = onFix,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text("Enable", style = MaterialTheme.typography.labelMedium)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.labelPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        trailingContent()
+    }
+}
+
+@Composable
+private fun IosPermissionRow(
+    icon: ImageVector,
+    iconBg: Color,
+    title: String,
+    granted: Boolean,
+    onFix: () -> Unit
+) {
+    val palette = OjasColors.palette
+    IosSettingsRow(
+        icon = icon,
+        iconBg = iconBg,
+        title = title,
+        trailingContent = {
+            if (granted) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Granted",
+                    tint = palette.systemGreen,
+                    modifier = Modifier.size(22.dp)
+                )
+            } else {
+                Surface(
+                    onClick = onFix,
+                    shape = RoundedCornerShape(50),
+                    color = palette.systemRed
+                ) {
+                    Text(
+                        text = "Fix",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
-    }
+    )
 }

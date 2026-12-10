@@ -140,7 +140,7 @@ fun ActiveCallScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = OjasColors.AccentPrimary
+                                    color = Color(0xFF0A84FF)
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
@@ -167,7 +167,7 @@ fun ActiveCallScreen(
                                 ) {
                                     BriefingActionPill(
                                         label = "Done Ho Gaya",
-                                        containerColor = OjasColors.AccentSuccess,
+                                        containerColor = Color(0xFF34C759),
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onMarkDone()
@@ -183,7 +183,7 @@ fun ActiveCallScreen(
                                     )
                                     BriefingActionPill(
                                         label = "Drop Kar Do",
-                                        containerColor = OjasColors.AccentDanger.copy(alpha = 0.35f),
+                                        containerColor = Color(0xFFFF3B30).copy(alpha = 0.35f),
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onDropTask()
@@ -240,7 +240,7 @@ fun ActiveCallScreen(
                         onEndCall()
                     },
                     shape = CircleShape,
-                    color = OjasColors.AccentDanger,
+                    color = Color(0xFFFF3B30),
                     modifier = Modifier.size(68.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
