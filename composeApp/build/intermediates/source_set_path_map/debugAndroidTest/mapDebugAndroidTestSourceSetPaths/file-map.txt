@@ -1,0 +1,4 @@
+com.ojasos.app.test.composeApp-androidTest-0 C:\Users\ojasw\OjasOs\composeApp\build\generated\res\resValues\androidTest\debug
+com.ojasos.app.test.composeApp-mergeDebugAndroidTestResources-1 C:\Users\ojasw\OjasOs\composeApp\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\merged.dir
+com.ojasos.app.test.composeApp-mergeDebugAndroidTestResources-2 C:\Users\ojasw\OjasOs\composeApp\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\stripped.dir
+com.ojasos.app.test.composeApp-debugAndroidTest-3 C:\Users\ojasw\OjasOs\composeApp\build\intermediates\merged_res\debugAndroidTest\mergeDebugAndroidTestResources
